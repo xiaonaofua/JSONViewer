@@ -1,0 +1,19 @@
+[package]
+name = "jsonview"
+version = "0.1.0"
+edition = "2021"
+description = "JSON 预览器：双击 .json 文件，用 Chrome/Edge 应用窗口以树形结构显示"
+
+[dependencies]
+tiny_http = "0.12"
+serde_json = "1"
+getrandom = "0.2"
+winreg = "0.52"
+windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"
