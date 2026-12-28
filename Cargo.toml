@@ -1,6 +1,6 @@
 [package]
 name = "jsonview"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "JSON 预览器：双击 .json 文件，用 Chrome/Edge 应用窗口以树形结构显示"
 
