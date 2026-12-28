@@ -6,6 +6,7 @@ Windows 上的轻量 JSON 查看工具，用 Rust 编写，与 MD 预览器同�
 - 大整数、`19.90` 这样的数字、键的顺序、重复键都按原文显示
 - 可以打开带注释和末尾逗号的 JSON（如 `tsconfig.json`）；格式有误时指出行和列
 - 文件被其它程序修改后自动刷新，并保留展开状态
+- 界面默认日文，可在右上角切换为英文或中文，下次打开时沿用
 - 支持 UTF-8 和带 BOM 的 UTF-16
 
 ## 编译与安装
@@ -16,7 +17,7 @@ Windows 上的轻量 JSON 查看工具，用 Rust 编写，与 MD 预览器同�
 powershell -ExecutionPolicy Bypass -File release.ps1
 ```
 
-exe 会复制到 `%LOCALAPPDATA%\Programs\jsonview\`。然后右键任意 `.json` → 打开方式 → 选择其他应用 → “JSON 预览器” → “始终”。
+exe 会复制到 `%LOCALAPPDATA%\Programs\jsonview\`。然后右键任意 `.json` → 打开方式 → 选择其他应用 → “JSON ビューア”（名称跟随安装时的界面语言）→ “始终”。
 
 只编译不安装：加 `-BuildOnly`。卸载注册：`uninstall.bat`。
 

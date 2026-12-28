@@ -76,6 +76,39 @@ fn decode(raw: &[u8]) -> (String, bool) {
     }
 }
 
+// ---------- 界面语言 ----------
+
+/// 每次启动端口都不同，浏览器的 localStorage 记不住，所以存成文件
+fn lang_file() -> Option<PathBuf> {
+    Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"jsonview\lang.txt"))
+}
+
+fn parse_lang(s: &str) -> Option<&'static str> {
+    ["ja", "en", "zh-CN"].into_iter().find(|l| *l == s.trim())
+}
+
+/// 用户选择的语言，默认日文
+fn lang() -> &'static str {
+    lang_file()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .and_then(|s| parse_lang(&s))
+        .unwrap_or("ja")
+}
+
+fn save_lang(lang: &str) -> std::io::Result<()> {
+    let f = lang_file().ok_or(std::io::ErrorKind::NotFound)?;
+    std::fs::create_dir_all(f.parent().unwrap_or(&f))?;
+    std::fs::write(f, lang)
+}
+
+fn tr(ja: &'static str, en: &'static str, zh: &'static str) -> &'static str {
+    match lang() {
+        "en" => en,
+        "zh-CN" => zh,
+        _ => ja,
+    }
+}
+
 // ---------- 小工具 ----------
 
 fn new_token() -> String {
@@ -141,7 +174,11 @@ fn index_html(app: &App, nonce: &str) -> Vec<u8> {
     // 防止内容里的 "</script>"、"<!--" 等影响脚本标签的解析
     let init = init.replace('<', "\\u003c");
     // 内容最后填入，避免内容里恰好有占位符
-    VIEWER_HTML.replace("__NONCE__", nonce).replacen("__DATA__", &init, 1).into_bytes()
+    VIEWER_HTML
+        .replace("__NONCE__", nonce)
+        .replacen("__LANG__", lang(), 1)
+        .replacen("__DATA__", &init, 1)
+        .into_bytes()
 }
 
 fn file_json(app: &App, text: String, lossy: bool, m: f64) -> Value {
@@ -186,6 +223,11 @@ fn handle(app: &App, req: Request) {
             }
             respond_json(req, 200, json!({"mtime": mtime(&app.path)}))
         }
+        (Method::Post, "/_api/lang") => match parse_lang(query_param(query, "v")).map(save_lang) {
+            Some(Ok(())) => respond_json(req, 200, json!({"ok": true})),
+            Some(Err(e)) => respond_json(req, 500, json!({"error": e.to_string()})),
+            None => respond_json(req, 400, json!({"error": "unknown language"})),
+        },
         (Method::Post, "/_api/bye") => {
             app.state.lock().unwrap().bye_at = Some(Instant::now());
             respond_json(req, 200, json!({"ok": true}))
@@ -253,10 +295,14 @@ fn open_window(url: &str) {
 
 // ---------- 注册 / 卸载 ----------
 
+fn app_name() -> &'static str {
+    tr("JSON ビューア", "JSON Viewer", "JSON 预览器")
+}
+
 fn message_box(text: &str, error: bool) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_ICONINFORMATION, MB_OK};
     let w = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
-    let (t, c) = (w(text), w("JSON 预览器"));
+    let (t, c) = (w(text), w(app_name()));
     let icon = if error { MB_ICONERROR } else { MB_ICONINFORMATION };
     unsafe { MessageBoxW(std::ptr::null_mut(), t.as_ptr(), c.as_ptr(), MB_OK | icon) };
 }
@@ -269,10 +315,10 @@ fn install() -> std::io::Result<String> {
     let cmd = format!("\"{}\" \"%1\"", exe.display());
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let base = format!(r"Software\Classes\{PROGID}");
-    hkcu.create_subkey(&base)?.0.set_value("", &"JSON 文件")?;
+    hkcu.create_subkey(&base)?.0.set_value("", &tr("JSON ファイル", "JSON File", "JSON 文件"))?;
     hkcu.create_subkey(format!(r"{base}\shell\open"))?
         .0
-        .set_value("FriendlyAppName", &"JSON 预览器")?;
+        .set_value("FriendlyAppName", &app_name())?;
     hkcu.create_subkey(format!(r"{base}\shell\open\command"))?.0.set_value("", &cmd)?;
     // 文件图标用 exe 内嵌的第一个图标（由 release.ps1 写入）
     hkcu.create_subkey(format!(r"{base}\DefaultIcon"))?
@@ -282,14 +328,26 @@ fn install() -> std::io::Result<String> {
         let (k, _) = hkcu.create_subkey(format!(r"Software\Classes\{ext}\OpenWithProgids"))?;
         k.set_raw_value(PROGID, &RegValue { vtype: RegType::REG_NONE, bytes: vec![] })?;
     }
-    Ok(format!(
-        "已注册：{cmd}\n\n最后一步（Windows 不允许程序直接改默认应用）：\n  \
-         1. 右键任意 .json 文件，点“打开方式”，再点“选择其他应用”\n  \
-         2. 选“JSON 预览器”，点“始终”"
-    ))
+    Ok(match lang() {
+        "en" => format!(
+            "Registered: {cmd}\n\nOne last step (Windows does not let apps set themselves as the default):\n  \
+             1. Right-click any .json file, then choose \"Open with\" > \"Choose another app\"\n  \
+             2. Select \"JSON Viewer\" and click \"Always\""
+        ),
+        "zh-CN" => format!(
+            "已注册：{cmd}\n\n最后一步（Windows 不允许程序直接改默认应用）：\n  \
+             1. 右键任意 .json 文件，点“打开方式”，再点“选择其他应用”\n  \
+             2. 选“JSON 预览器”，点“始终”"
+        ),
+        _ => format!(
+            "登録しました：{cmd}\n\n最後の手順（Windows ではアプリが既定のアプリを直接変更できません）：\n  \
+             1. 任意の .json ファイルを右クリックし、「プログラムから開く」→「別のプログラムを選択」をクリック\n  \
+             2. 「JSON ビューア」を選び、「常に使う」をクリック"
+        ),
+    })
 }
 
-fn uninstall() -> String {
+fn uninstall() -> &'static str {
     use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
     use winreg::RegKey;
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
@@ -299,7 +357,15 @@ fn uninstall() -> String {
             let _ = k.delete_value(PROGID);
         }
     }
-    "已移除“JSON 预览器”的注册。".to_string()
+    let msg = tr(
+        "「JSON ビューア」の登録を解除しました。",
+        "JSON Viewer has been unregistered.",
+        "已移除“JSON 预览器”的注册。",
+    );
+    if let Some(f) = lang_file() {
+        let _ = std::fs::remove_file(f);
+    }
+    msg
 }
 
 // ---------- 入口 ----------
@@ -313,16 +379,23 @@ fn main() {
                 Ok(_) if quiet => {}
                 Err(_) if quiet => std::process::exit(1),
                 Ok(msg) => message_box(&msg, false),
-                Err(e) => message_box(&format!("注册失败：{e}"), true),
+                Err(e) => message_box(&format!("{}{e}", tr("登録に失敗しました：", "Registration failed: ", "注册失败：")), true),
             }
             return;
         }
         Some("--uninstall") => {
-            message_box(&uninstall(), false);
+            message_box(uninstall(), false);
             return;
         }
         None => {
-            message_box("用法：jsonview.exe <文件.json>\n注册打开方式：jsonview.exe --install", false);
+            message_box(
+                tr(
+                    "使い方：jsonview.exe <ファイル.json>\n関連付けの登録：jsonview.exe --install",
+                    "Usage: jsonview.exe <file.json>\nRegister file types: jsonview.exe --install",
+                    "用法：jsonview.exe <文件.json>\n注册打开方式：jsonview.exe --install",
+                ),
+                false,
+            );
             std::process::exit(1);
         }
         Some(_) => {}
@@ -336,7 +409,10 @@ fn main() {
     let server = match Server::http("127.0.0.1:0") {
         Ok(s) => s,
         Err(e) => {
-            message_box(&format!("无法启动本地服务：{e}"), true);
+            message_box(
+                &format!("{}{e}", tr("ローカルサーバーを起動できません：", "Cannot start the local server: ", "无法启动本地服务：")),
+                true,
+            );
             std::process::exit(1);
         }
     };
@@ -385,6 +461,12 @@ mod tests {
             assert_eq!(decode(raw), ("{\"键\":1}".to_string(), false));
         }
         assert!(decode(b"\"\x82\xa0\"").1); // Shift-JIS
+    }
+
+    #[test]
+    fn only_known_languages() {
+        assert_eq!(parse_lang("zh-CN\n"), Some("zh-CN"));
+        assert_eq!(parse_lang("fr"), None);
     }
 
     #[test]

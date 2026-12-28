@@ -4,7 +4,7 @@ Windows 用の軽量な JSON ビューアです。Rust で書かれています�
 
 ![スクリーンショット](docs/screenshot.png)
 
-> アプリの画面表示は中国語（簡体字）です。中国語の説明は [README.zh-CN.md](README.zh-CN.md) をご覧ください。
+中文说明：[README.zh-CN.md](README.zh-CN.md)
 
 ## 特長
 
@@ -12,6 +12,7 @@ Windows 用の軽量な JSON ビューアです。Rust で書かれています�
 - 大きな整数、`19.90` のような数値、キーの順序、重複キーを原文どおりに表示
 - コメントや末尾のカンマを含む JSON（`tsconfig.json` など）も表示可能。書式エラーは行と列を表示
 - ほかのプログラムがファイルを変更すると、展開状態を保ったまま自動で再読み込み
+- 画面表示は日本語（既定）、英語、中国語に対応。右上のメニューで切り替えると、次回以降も同じ言語で表示
 - UTF-8 と BOM 付き UTF-16 に対応
 
 ## 動作環境
@@ -27,7 +28,7 @@ Windows 用の軽量な JSON ビューアです。Rust で書かれています�
 
 1. [Releases](https://github.com/xiaonaofua/JSONViewer/releases) から `jsonview.exe` をダウンロードし、固定のフォルダーに置く（登録後は移動しないでください）
 2. そのフォルダーでターミナルを開き、`.\jsonview.exe --install` を実行する
-3. 任意の `.json` を右クリック →「プログラムから開く」→「別のプログラムを選択」→「JSON 预览器」→「常に使う」を選ぶ
+3. 任意の `.json` を右クリック →「プログラムから開く」→「別のプログラムを選択」→「JSON ビューア」→「常に使う」を選ぶ
 
 exe にはコード署名がないため、Windows の警告が表示されることがあります。
 
@@ -65,6 +66,7 @@ powershell -ExecutionPolicy Bypass -File release.ps1
 - [Markdown ビューア](https://github.com/xiaonaofua/markdownViewer)がある場合は、そのブラウザープロファイル（`%LOCALAPPDATA%\mdview\chrome-profile`）を共用します
 - 環境変数 `JSONVIEW_NO_BROWSER=1` を設定すると、ブラウザーを開かずに URL だけを出力します（テスト用）
 - `python tools/make_icon.py` でアイコンを再生成できます（Pillow が必要）
+- 選択した言語は `%LOCALAPPDATA%\jsonview\lang.txt` に保存されます（アンインストール時に削除）
 
 ## ライセンス
 
